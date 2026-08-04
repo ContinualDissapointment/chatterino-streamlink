@@ -1,0 +1,35 @@
+@echo off
+setlocal
+
+rem --------------------------------------------------------------------------
+rem Launches a URL in Streamlink, playing through your media player.
+rem Called by sl-open.vbs; not usually run directly, though you can:
+rem     sl-open.cmd https://youtu.be/xyz
+rem
+rem The paths below are filled in by install.ps1. Edit QUALITY to taste --
+rem Streamlink accepts a comma-separated fallback list, so "best,720p,worst"
+rem tries each in turn.
+rem --------------------------------------------------------------------------
+
+set "STREAMLINK={{STREAMLINK}}"
+set "PLAYER={{PLAYER}}"
+set "QUALITY={{QUALITY}}"
+
+set "URL=%~1"
+if "%URL%"=="" exit /b 1
+
+rem --player-passthrough http hands plain HTTP streams (YouTube VODs, music
+rem tracks) straight to the player so it can range-request and seek for itself.
+rem Without it streamlink pipes the file through a non-seekable pipe, and a
+rem small VOD arrives faster than real time -- the player hits EOF and quits
+rem after about a second. Live HLS (Twitch) is deliberately NOT passed through,
+rem so streamlink keeps handling reconnects and ad filtering for those.
+"%STREAMLINK%" --player "%PLAYER%" --player-passthrough http --title "{author} - {title}" "%URL%" %QUALITY% > "%~dp0last-run.log" 2>&1
+
+if errorlevel 1 (
+  rem Surface the failure instead of dying silently in a hidden window.
+  powershell -NoProfile -WindowStyle Hidden -Command ^
+    "Add-Type -AssemblyName PresentationFramework; [Windows.MessageBox]::Show((Get-Content '%~dp0last-run.log' -Raw), 'Streamlink failed', 0, 48)"
+)
+
+exit /b %errorlevel%

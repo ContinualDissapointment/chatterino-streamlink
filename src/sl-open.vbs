@@ -42,6 +42,11 @@ If LCase(Left(raw, 7)) <> "http://" And LCase(Left(raw, 8)) <> "https://" Then
   raw = "https://" & raw
 End If
 
+' SECURITY: the URL is handed to cmd.exe inside double quotes below.
+' A decoded " (e.g. from %22) would close the quote and let & run arbitrary
+' commands from a single clicked link, so refuse quotes and line breaks.
+If InStr(raw, Chr(34)) > 0 Or InStr(raw, vbCr) > 0 Or InStr(raw, vbLf) > 0 Then WScript.Quit 2
+
 scriptDir = Left(WScript.ScriptFullName, InStrRev(WScript.ScriptFullName, "\") - 1)
 
 sh.Run """" & scriptDir & "\sl-open.cmd"" """ & raw & """", 0, False
